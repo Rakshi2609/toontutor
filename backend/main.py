@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import io
 import json
 import logging
 import os
@@ -10,11 +11,12 @@ from typing import Literal, Optional
 import httpx
 from dotenv import load_dotenv
 from elevenlabs.client import AsyncElevenLabs
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
+from pypdf import PdfReader
 
 load_dotenv()
 
@@ -457,6 +459,50 @@ async def generate_muapi_scene_video(
         return None
 
     return None
+
+
+class ExtractPdfResponse(BaseModel):
+    filename: str
+    page_count: int
+    char_count: int
+    extracted_text: str
+    preview: str
+
+
+@app.post("/api/extract-pdf", response_model=ExtractPdfResponse)
+async def extract_pdf(file: UploadFile = File(...)) -> ExtractPdfResponse:
+    """Extract text from an uploaded PDF or text/markdown textbook file."""
+    filename = file.filename or "study-notes"
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+    lower_name = filename.lower()
+    if lower_name.endswith(".pdf"):
+        try:
+            reader = PdfReader(io.BytesIO(raw_bytes))
+            pages = [page.extract_text() or "" for page in reader.pages]
+            extracted = "\n\n".join(p.strip() for p in pages if p.strip())
+            page_count = len(reader.pages)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Could not parse PDF: {exc}") from exc
+    else:
+        extracted = raw_bytes.decode("utf-8", errors="ignore").strip()
+        page_count = 1
+
+    if not extracted:
+        raise HTTPException(status_code=400, detail="No readable text found in the uploaded file.")
+
+    clipped = extracted[:12000]
+    preview = clipped[:180].replace("\n", " ").strip() + ("..." if len(clipped) > 180 else "")
+
+    return ExtractPdfResponse(
+        filename=filename,
+        page_count=page_count,
+        char_count=len(extracted),
+        extracted_text=clipped,
+        preview=preview,
+    )
 
 
 @app.get("/health")

@@ -9,12 +9,15 @@ import {
   GradeLevel,
   LanguageOption,
   RenderMode,
+  TrackedMaterial,
   VideoModel,
 } from "@/types/toontutor";
 import { LIBRARY_STORAGE_KEY, SAMPLE_EPISODES } from "@/lib/sampleEpisodes";
 import { MUAPI_KEY_STORAGE } from "@/components/SettingsModal";
 import { EpisodePlayer } from "@/components/EpisodePlayer";
 import { AccessibilityBar } from "@/components/AccessibilityBar";
+
+const TRACKED_MATERIALS_KEY = "toontutor_tracked_materials";
 
 function saveEpisodeToLibrary(ep: GenerateEpisodeResponse) {
   if (typeof window === "undefined") return;
@@ -46,6 +49,9 @@ function StudioContent() {
   const [pipVoiceId, setPipVoiceId] = useState("TX3LPaxmHKxFdv7VOQHJ");
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [sourceText, setSourceText] = useState("");
+  const [activeMaterialId, setActiveMaterialId] = useState<string | null>(null);
+  const [trackedMaterials, setTrackedMaterials] = useState<TrackedMaterial[]>([]);
+  const [isExtractingPdf, setIsExtractingPdf] = useState(false);
 
   const [episode, setEpisode] = useState<GenerateEpisodeResponse | null>(null);
   const [currentSceneIdx, setCurrentSceneIdx] = useState(0);
@@ -63,6 +69,16 @@ function StudioContent() {
   useEffect(() => {
     document.documentElement.classList.toggle("high-contrast", highContrast);
   }, [highContrast]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(TRACKED_MATERIALS_KEY);
+      if (raw) setTrackedMaterials(JSON.parse(raw));
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const handleGenerate = useCallback(
     async (override?: {
@@ -116,6 +132,18 @@ function StudioContent() {
         setCurrentSceneIdx(0);
         setIsPlaying(true);
         saveEpisodeToLibrary(data);
+
+        if (activeMaterialId && typeof window !== "undefined") {
+          setTrackedMaterials((prev) => {
+            const updated = prev.map((m) =>
+              m.id === activeMaterialId
+                ? { ...m, episodes_generated: m.episodes_generated + 1 }
+                : m
+            );
+            localStorage.setItem(TRACKED_MATERIALS_KEY, JSON.stringify(updated));
+            return updated;
+          });
+        }
       } catch (err) {
         setErrorMsg(
           err instanceof Error ? err.message : "Failed to generate episode."
@@ -125,21 +153,72 @@ function StudioContent() {
         setIsGenerating(false);
       }
     },
-    [topic, grade, language, renderMode, videoModel, favoriteCharacter, novaVoiceId, pipVoiceId, sourceText]
+    [topic, grade, language, renderMode, videoModel, favoriteCharacter, novaVoiceId, pipVoiceId, sourceText, activeMaterialId]
   );
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setErrorMsg(null);
+    setIsExtractingPdf(true);
     try {
-      const text = await file.text();
-      setSourceText(text.slice(0, 10000));
-      setUploadedFileName(file.name);
+      let extractedText = "";
+      let pageCount = 1;
+      let charCount = 0;
+      let preview = "";
+
+      if (file.name.toLowerCase().endsWith(".pdf")) {
+        const form = new FormData();
+        form.append("file", file);
+        const res = await fetch("/api/extract-pdf", { method: "POST", body: form });
+        if (!res.ok) {
+          const err = await res.text();
+          throw new Error(err || "Failed to extract PDF");
+        }
+        const parsed = await res.json();
+        extractedText = parsed.extracted_text;
+        pageCount = parsed.page_count;
+        charCount = parsed.char_count;
+        preview = parsed.preview;
+      } else {
+        const raw = await file.text();
+        extractedText = raw.slice(0, 12000);
+        charCount = raw.length;
+        preview = extractedText.slice(0, 140).replace(/\n/g, " ");
+      }
+
+      const material: TrackedMaterial = {
+        id: `mat-${Date.now()}`,
+        filename: file.name,
+        page_count: pageCount,
+        char_count: charCount,
+        preview,
+        extracted_text: extractedText,
+        uploaded_at: new Date().toISOString(),
+        episodes_generated: 0,
+      };
+
+      setSourceText(extractedText);
+      setUploadedFileName(`${file.name} (${pageCount}p)`);
+      setActiveMaterialId(material.id);
+
+      setTrackedMaterials((prev) => {
+        const next = [material, ...prev.filter((m) => m.filename !== file.name)].slice(0, 8);
+        if (typeof window !== "undefined") {
+          localStorage.setItem(TRACKED_MATERIALS_KEY, JSON.stringify(next));
+        }
+        return next;
+      });
+
       if (!topic.trim() || topic === "Photosynthesis") {
         setTopic(file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " "));
       }
-    } catch {
-      setErrorMsg("Could not read uploaded file. Try a .txt or .md notes file.");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not read uploaded textbook."
+      );
+    } finally {
+      setIsExtractingPdf(false);
     }
   };
 
@@ -222,10 +301,10 @@ function StudioContent() {
               />
             </div>
 
-            {/* Textbook / Notes Upload */}
-            <div>
-              <span className="mb-1.5 block text-sm font-bold">
-                Textbook / Study Notes (Optional)
+            {/* Textbook / PDF Upload + Tracked Materials */}
+            <div className="space-y-2">
+              <span className="block text-sm font-bold">
+                Textbook / PDF Notes (Optional)
               </span>
               {uploadedFileName ? (
                 <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-[#18181B] bg-[#34D399] px-3 py-2 text-xs font-bold text-[#18181B]">
@@ -239,6 +318,7 @@ function StudioContent() {
                     onClick={() => {
                       setUploadedFileName(null);
                       setSourceText("");
+                      setActiveMaterialId(null);
                     }}
                     className="rounded-lg border border-[#18181B] bg-white p-1"
                   >
@@ -248,14 +328,43 @@ function StudioContent() {
               ) : (
                 <label className="neo-btn flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#FFFDF7] px-3 py-2 text-xs font-bold text-[#18181B] hover:bg-zinc-100">
                   <Upload className="h-4 w-4" />
-                  Upload Textbook / Notes (.txt, .md)
+                  {isExtractingPdf ? "Extracting PDF..." : "Upload PDF / Notes (.pdf, .txt, .md)"}
                   <input
                     type="file"
-                    accept=".txt,.md,.csv,.json,text/plain"
+                    accept=".pdf,.txt,.md,.csv,.json,application/pdf,text/plain"
                     onChange={handleFileUpload}
                     className="hidden"
                   />
                 </label>
+              )}
+
+              {trackedMaterials.length > 0 && (
+                <div className="space-y-1 pt-1">
+                  <span className="block text-[11px] font-bold text-[var(--muted-ink)]">
+                    Tracked Textbooks ({trackedMaterials.length})
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {trackedMaterials.slice(0, 3).map((mat) => (
+                      <button
+                        key={mat.id}
+                        type="button"
+                        onClick={() => {
+                          setSourceText(mat.extracted_text);
+                          setUploadedFileName(`${mat.filename} (${mat.page_count}p)`);
+                          setActiveMaterialId(mat.id);
+                          setTopic(mat.filename.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " "));
+                        }}
+                        className={`rounded-full border border-[#18181B] px-2.5 py-0.5 text-[11px] font-bold ${
+                          activeMaterialId === mat.id
+                            ? "bg-[#FACC15] text-[#18181B]"
+                            : "bg-white text-[#18181B]"
+                        }`}
+                      >
+                        {mat.filename.slice(0, 18)} • {mat.episodes_generated} ep
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
 

@@ -55,3 +55,14 @@ export interface GenerateEpisodeResponse {
 export interface StudioSettings {
   muapi_api_key: string;
 }
+
+export interface TrackedMaterial {
+  id: string;
+  filename: string;
+  page_count: number;
+  char_count: number;
+  preview: string;
+  extracted_text: string;
+  uploaded_at: string;
+  episodes_generated: number;
+}
