@@ -43,7 +43,7 @@ export function Navbar() {
                   className={`inline-flex min-h-[40px] items-center rounded-full border-2 border-[#18181B] px-4 py-1.5 text-sm font-bold transition-transform active:translate-x-[1px] active:translate-y-[1px] ${
                     active
                       ? "bg-[#FACC15] text-[#18181B] shadow-[2px_2px_0px_#18181B]"
-                      : "bg-[var(--surface)] hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      : "bg-white text-[#18181B] hover:bg-[#F4F4F5]"
                   }`}
                 >
                   {item.label}
