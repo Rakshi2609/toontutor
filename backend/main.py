@@ -32,10 +32,11 @@ MUAPI_MODEL_MAP = {
 MUAPI_BASE_URL = "https://api.muapi.ai/api/v1"
 
 CHARACTER_BIBLE = (
-    "3D Pixar-style animated cartoon in a vibrant glowing sci-fi STEM laboratory. "
-    "Captain Nova is a warm teal-and-gold retro-futuristic space-owl mentor wearing a glowing cyan visor. "
-    "Pip is an energetic orange-and-indigo cyber-fox sidekick with holographic ear-tips. "
-    "Consistent character proportions, expressive faces, soft cinematic studio lighting."
+    "3D Pixar-grade animated cartoon, 16:9 widescreen, vibrant stylized sci-fi STEM classroom, "
+    "rich volumetric rim lighting, shallow depth of field, smooth expressive character animation. "
+    "Captain Nova is a warm teal-and-cobalt retro-futuristic space-owl mentor with a glowing electric-blue visor and gold flight badge. "
+    "Pip is an energetic orange-and-white cyber-fox sidekick with a glowing sunny-yellow head antenna and cyan scarf. "
+    "Keep exact character proportions, expressive eyes, and clean 3D cartoon shading."
 )
 
 
@@ -193,7 +194,7 @@ Strict Rules:
 7. Scene 5: Captain Nova celebrates the student's mastery and summarizes the takeaway (celebrating).
 8. Every dialogue must be a crisp 18-30 word spoken line in {language}.
 9. Every visual_cue must be a concise formula, key rule, or takeaway banner (max 10 words).
-10. Every video_prompt must be a rich 3D Pixar/cartoon-style animation prompt describing Captain Nova (space-owl in glowing visor) or Pip (cyber-fox) acting out the concept in a vibrant sci-fi classroom/lab.
+10. Every video_prompt must be a vivid 3D Pixar-style cinematic animation prompt describing camera angle (e.g., medium close-up, dynamic orbit), lighting, and Captain Nova (space-owl in cobalt visor) or Pip (cyber-fox with yellow antenna) physically demonstrating {topic} with glowing 3D STEM props in the sci-fi lab.
 """
 
 

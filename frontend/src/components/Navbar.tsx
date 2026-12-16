@@ -9,6 +9,7 @@ import { SettingsModal } from "./SettingsModal";
 const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/studio", label: "Studio" },
+  { href: "/feed", label: "Reels" },
   { href: "/library", label: "Library" },
   { href: "/about", label: "How It Works" },
 ];
