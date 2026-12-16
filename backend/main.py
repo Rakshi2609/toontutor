@@ -314,33 +314,28 @@ async def generate_script_with_gemini(
         topic, grade, language, examples, favorite_character, source_text
     )
 
-    try:
-        response = await client.aio.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=EpisodeScript,
-                temperature=0.7,
-            ),
-        )
-    except Exception as exc:
-        logger.exception("Gemini API call failed")
-        raise HTTPException(status_code=502, detail=f"Gemini API error: {exc}") from exc
+    last_exc: Optional[Exception] = None
+    for model_name in ("gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash"):
+        try:
+            response = await client.aio.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=EpisodeScript,
+                    temperature=0.7,
+                ),
+            )
+            if response.text:
+                script = EpisodeScript.model_validate_json(response.text)
+                if len(script.scenes) == 5:
+                    return script
+        except Exception as exc:
+            last_exc = exc
+            logger.warning("Gemini model %s failed (%s); trying fallback", model_name, exc)
 
-    if not response.text:
-        raise HTTPException(status_code=502, detail="Gemini returned an empty response.")
-
-    try:
-        script = EpisodeScript.model_validate_json(response.text)
-    except Exception as exc:
-        logger.exception("Failed to parse Gemini EpisodeScript JSON")
-        raise HTTPException(status_code=502, detail=f"Invalid script schema from Gemini: {exc}") from exc
-
-    if len(script.scenes) != 5:
-        raise HTTPException(status_code=502, detail=f"Expected 5 scenes, got {len(script.scenes)}")
-
-    return script
+    logger.warning("All Gemini models unavailable (%s); serving zero-crash fallback episode for %s", last_exc, topic)
+    return build_demo_episode(topic, grade, language, examples)
 
 
 async def synthesize_voice(
