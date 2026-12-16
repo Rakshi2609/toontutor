@@ -2,6 +2,7 @@ export type GradeLevel = "Grades 1-4" | "Grades 5-8" | "Grades 9-12";
 export type LanguageOption = "English" | "Hindi" | "Hinglish";
 export type RenderMode = "muapi_video" | "instant_stage";
 export type VideoModel = "wan-t2v" | "kling-t2v" | "hailuo-t2v";
+export type FavoriteCharacter = "duo" | "nova" | "pip";
 export type Speaker = "nova" | "pip";
 export type Emotion = "excited" | "curious" | "explaining" | "celebrating";
 
@@ -11,6 +12,10 @@ export interface GenerateEpisodeRequest {
   language: LanguageOption;
   render_mode: RenderMode;
   video_model: VideoModel;
+  favorite_character?: FavoriteCharacter;
+  nova_voice_id?: string;
+  pip_voice_id?: string;
+  source_text?: string;
   muapi_api_key?: string;
 }
 

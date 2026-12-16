@@ -124,10 +124,14 @@ export function EpisodePlayer({
         timerRef.current = setTimeout(handleSceneComplete, Math.round(5500 / playbackSpeed));
       });
     } else if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      // Web Speech API fallback when ELEVENLABS_API_KEY is not configured
+      // Web Speech API fallback with distinct character voices when ELEVENLABS_API_KEY is not active
       const utterance = new SpeechSynthesisUtterance(currentScene.dialogue);
-      utterance.rate = playbackSpeed;
-      utterance.pitch = currentScene.speaker === "pip" ? 1.25 : 0.95;
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length > 1) {
+        utterance.voice = currentScene.speaker === "nova" ? voices[0] : voices[Math.min(1, voices.length - 1)];
+      }
+      utterance.rate = currentScene.speaker === "pip" ? Math.min(1.5, playbackSpeed * 1.08) : playbackSpeed * 0.96;
+      utterance.pitch = currentScene.speaker === "pip" ? 1.38 : 0.84;
       utterance.onend = handleSceneComplete;
       utterance.onerror = () => {
         timerRef.current = setTimeout(handleSceneComplete, Math.round(5000 / playbackSpeed));

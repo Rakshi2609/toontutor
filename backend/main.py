@@ -46,6 +46,10 @@ class GenerateEpisodeRequest(BaseModel):
     language: Literal["English", "Hindi", "Hinglish"]
     render_mode: Literal["muapi_video", "instant_stage"] = "instant_stage"
     video_model: Literal["wan-t2v", "kling-t2v", "hailuo-t2v"] = "wan-t2v"
+    favorite_character: Literal["duo", "nova", "pip"] = "duo"
+    nova_voice_id: Optional[str] = None
+    pip_voice_id: Optional[str] = None
+    source_text: Optional[str] = Field(default=None, max_length=12000)
     muapi_api_key: Optional[str] = None
     gemini_api_key: Optional[str] = None
     elevenlabs_api_key: Optional[str] = None
@@ -170,8 +174,25 @@ def load_adaption_examples(topic: str, grade: str, language: str, limit: int = 3
     return ranked[:limit]
 
 
-def build_director_prompt(topic: str, grade: str, language: str, examples: list[dict]) -> str:
+def build_director_prompt(
+    topic: str,
+    grade: str,
+    language: str,
+    examples: list[dict],
+    favorite_character: str = "duo",
+    source_text: Optional[str] = None,
+) -> str:
     examples_block = json.dumps(examples, ensure_ascii=False, indent=2)
+    character_rule = (
+        "Alternate between Captain Nova and Pip (Scenes 1,3,5: nova; Scenes 2,4: pip)."
+        if favorite_character == "duo"
+        else f'Feature "{favorite_character}" as the main host across all 5 scenes (speaker: "{favorite_character}").'
+    )
+    source_block = (
+        f"\nUploaded Textbook / Study Material (ground all facts and analogies in this content):\n{source_text[:6000]}\n"
+        if source_text and source_text.strip()
+        else ""
+    )
     return f"""You are the Lead Director for ToonTutor, an animated STEM cartoon studio starring two original copyright-safe characters:
 1. Captain Nova (speaker: "nova"): A warm, encouraging retro-futuristic space-owl mentor in a glowing visor.
 2. Pip (speaker: "pip"): An energetic, curious cyber-fox sidekick who voices common student misconceptions and hosts the Scene 4 quiz checkpoint.
@@ -180,7 +201,8 @@ Create a 5-scene cartoon lesson on:
 - Topic: {topic}
 - Target Grade: {grade}
 - Spoken Language: {language}
-
+- Cast Mode: {character_rule}
+{source_block}
 Adaption Labs Grounding Examples (use this pedagogical style, age-calibrated vocabulary, and misconception-busting approach):
 {examples_block}
 
@@ -279,6 +301,8 @@ async def generate_script_with_gemini(
     language: str,
     examples: list[dict],
     override_gemini_key: Optional[str] = None,
+    favorite_character: str = "duo",
+    source_text: Optional[str] = None,
 ) -> EpisodeScript:
     gemini_key = (override_gemini_key or os.getenv("GEMINI_API_KEY") or "").strip()
     if not gemini_key:
@@ -286,7 +310,9 @@ async def generate_script_with_gemini(
         return build_demo_episode(topic, grade, language, examples)
 
     client = genai.Client(api_key=gemini_key)
-    prompt = build_director_prompt(topic, grade, language, examples)
+    prompt = build_director_prompt(
+        topic, grade, language, examples, favorite_character, source_text
+    )
 
     try:
         response = await client.aio.models.generate_content(
@@ -447,12 +473,18 @@ async def health_check() -> dict[str, str]:
 async def generate_episode(req: GenerateEpisodeRequest) -> GenerateEpisodeResponse:
     examples = load_adaption_examples(req.topic, req.grade, req.language)
     script = await generate_script_with_gemini(
-        req.topic, req.grade, req.language, examples, req.gemini_api_key
+        req.topic,
+        req.grade,
+        req.language,
+        examples,
+        req.gemini_api_key,
+        req.favorite_character,
+        req.source_text,
     )
 
     eleven_key = (req.elevenlabs_api_key or os.getenv("ELEVENLABS_API_KEY") or "").strip()
-    nova_voice_id = os.getenv("NOVA_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb").strip()
-    pip_voice_id = os.getenv("PIP_VOICE_ID", "TX3LPaxmHKxFdv7VOQHJ").strip()
+    nova_voice_id = (req.nova_voice_id or os.getenv("NOVA_VOICE_ID") or "JBFqnCBsd6RMkjVDRZzb").strip()
+    pip_voice_id = (req.pip_voice_id or os.getenv("PIP_VOICE_ID") or "TX3LPaxmHKxFdv7VOQHJ").strip()
 
     effective_muapi_key = (req.muapi_api_key or os.getenv("MUAPI_API_KEY") or "").strip()
     use_muapi = req.render_mode == "muapi_video" and bool(effective_muapi_key)

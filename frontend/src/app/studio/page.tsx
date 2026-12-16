@@ -2,8 +2,9 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Film, Sparkles, Wand2 } from "lucide-react";
+import { Film, FileText, Sparkles, Upload, Wand2, X } from "lucide-react";
 import {
+  FavoriteCharacter,
   GenerateEpisodeResponse,
   GradeLevel,
   LanguageOption,
@@ -40,6 +41,11 @@ function StudioContent() {
   const [language, setLanguage] = useState<LanguageOption>("English");
   const [renderMode, setRenderMode] = useState<RenderMode>("instant_stage");
   const [videoModel, setVideoModel] = useState<VideoModel>("wan-t2v");
+  const [favoriteCharacter, setFavoriteCharacter] = useState<FavoriteCharacter>("duo");
+  const [novaVoiceId, setNovaVoiceId] = useState("JBFqnCBsd6RMkjVDRZzb");
+  const [pipVoiceId, setPipVoiceId] = useState("TX3LPaxmHKxFdv7VOQHJ");
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [sourceText, setSourceText] = useState("");
 
   const [episode, setEpisode] = useState<GenerateEpisodeResponse | null>(null);
   const [currentSceneIdx, setCurrentSceneIdx] = useState(0);
@@ -92,6 +98,10 @@ function StudioContent() {
             language: targetLang,
             render_mode: renderMode,
             video_model: videoModel,
+            favorite_character: favoriteCharacter,
+            nova_voice_id: novaVoiceId,
+            pip_voice_id: pipVoiceId,
+            source_text: sourceText.trim() || undefined,
             muapi_api_key: muapiKey,
           }),
         });
@@ -115,8 +125,23 @@ function StudioContent() {
         setIsGenerating(false);
       }
     },
-    [topic, grade, language, renderMode, videoModel]
+    [topic, grade, language, renderMode, videoModel, favoriteCharacter, novaVoiceId, pipVoiceId, sourceText]
   );
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setSourceText(text.slice(0, 10000));
+      setUploadedFileName(file.name);
+      if (!topic.trim() || topic === "Photosynthesis") {
+        setTopic(file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " "));
+      }
+    } catch {
+      setErrorMsg("Could not read uploaded file. Try a .txt or .md notes file.");
+    }
+  };
 
   // Handle query params: ?sample=..., ?saved=..., or ?topic=...&grade=...&lang=...
   useEffect(() => {
@@ -195,6 +220,105 @@ function StudioContent() {
                 placeholder="e.g. Photosynthesis, Binary Search, Gravity..."
                 className="w-full rounded-xl border-2 border-[#18181B] bg-white px-3.5 py-2.5 text-sm font-medium text-[#18181B] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               />
+            </div>
+
+            {/* Textbook / Notes Upload */}
+            <div>
+              <span className="mb-1.5 block text-sm font-bold">
+                Textbook / Study Notes (Optional)
+              </span>
+              {uploadedFileName ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-[#18181B] bg-[#34D399] px-3 py-2 text-xs font-bold text-[#18181B]">
+                  <span className="flex items-center gap-1.5 truncate">
+                    <FileText className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{uploadedFileName}</span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Remove uploaded file"
+                    onClick={() => {
+                      setUploadedFileName(null);
+                      setSourceText("");
+                    }}
+                    className="rounded-lg border border-[#18181B] bg-white p-1"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ) : (
+                <label className="neo-btn flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#FFFDF7] px-3 py-2 text-xs font-bold text-[#18181B] hover:bg-zinc-100">
+                  <Upload className="h-4 w-4" />
+                  Upload Textbook / Notes (.txt, .md)
+                  <input
+                    type="file"
+                    accept=".txt,.md,.csv,.json,text/plain"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                </label>
+              )}
+            </div>
+
+            {/* Favorite Character & Voice */}
+            <div className="space-y-2">
+              <span className="block text-sm font-bold">
+                Favorite Character Cast
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: "duo", label: "Nova + Pip" },
+                    { id: "nova", label: "Only Nova" },
+                    { id: "pip", label: "Only Pip" },
+                  ] as const
+                ).map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setFavoriteCharacter(c.id)}
+                    className={`neo-btn rounded-xl px-2 py-2 text-xs font-bold ${
+                      favoriteCharacter === c.id
+                        ? "bg-[#FB7185] text-[#18181B]"
+                        : "bg-white text-[#18181B]"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <div>
+                  <label htmlFor="nova-voice" className="mb-1 block text-[11px] font-bold">
+                    Nova Voice
+                  </label>
+                  <select
+                    id="nova-voice"
+                    value={novaVoiceId}
+                    onChange={(e) => setNovaVoiceId(e.target.value)}
+                    className="w-full rounded-lg border-2 border-[#18181B] bg-white px-2 py-1.5 text-xs font-bold text-[#18181B]"
+                  >
+                    <option value="JBFqnCBsd6RMkjVDRZzb">George (Mentor)</option>
+                    <option value="21m00Tcm4TlvDq8ikWAM">Rachel (Calm)</option>
+                    <option value="pNInz6obpgDQGcFmaJgB">Adam (Deep)</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="pip-voice" className="mb-1 block text-[11px] font-bold">
+                    Pip Voice
+                  </label>
+                  <select
+                    id="pip-voice"
+                    value={pipVoiceId}
+                    onChange={(e) => setPipVoiceId(e.target.value)}
+                    className="w-full rounded-lg border-2 border-[#18181B] bg-white px-2 py-1.5 text-xs font-bold text-[#18181B]"
+                  >
+                    <option value="TX3LPaxmHKxFdv7VOQHJ">Liam (Energetic)</option>
+                    <option value="IKne3meq5aSn9XLyUdCD">Charlie (Playful)</option>
+                    <option value="EXAVITQu4vr4xnSDxMaL">Bella (Bright)</option>
+                  </select>
+                </div>
+              </div>
             </div>
 
             {/* Grade Pills */}
