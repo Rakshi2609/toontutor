@@ -270,6 +270,7 @@ export default function FeedPage() {
                       sceneId={idx + 1}
                       isSpeaking={isActive}
                       mouthLevel={isActive ? mouthLevel : 0}
+                      topic={reel.topic}
                     />
                   )}
                 </div>

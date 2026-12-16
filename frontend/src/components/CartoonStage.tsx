@@ -10,6 +10,86 @@ interface CartoonStageProps {
   sceneId: number;
   isSpeaking: boolean;
   mouthLevel: number; // 0..1
+  topic?: string;
+}
+
+function TopicBackdropProps({ topic = "", visualCue = "" }: { topic?: string; visualCue?: string }) {
+  const text = `${topic} ${visualCue}`.toLowerCase();
+
+  if (text.includes("photo") || text.includes("leaf") || text.includes("plant") || text.includes("chlorophyll")) {
+    return (
+      <g opacity="0.9">
+        {/* Smiling Cartoon Sun */}
+        <circle cx="85" cy="70" r="28" fill="#FACC15" stroke="#18181B" strokeWidth="3.5" />
+        <line x1="85" y1="28" x2="85" y2="36" stroke="#FACC15" strokeWidth="4" strokeLinecap="round" />
+        <line x1="85" y1="104" x2="85" y2="112" stroke="#FACC15" strokeWidth="4" strokeLinecap="round" />
+        <line x1="43" y1="70" x2="51" y2="70" stroke="#FACC15" strokeWidth="4" strokeLinecap="round" />
+        <line x1="119" y1="70" x2="127" y2="70" stroke="#FACC15" strokeWidth="4" strokeLinecap="round" />
+        {/* Cartoon Leaf */}
+        <path
+          d="M 550 110 C 570 55, 635 55, 650 95 C 630 135, 575 135, 550 110 Z"
+          fill="#34D399"
+          stroke="#18181B"
+          strokeWidth="3.5"
+        />
+        <line x1="552" y1="108" x2="635" y2="95" stroke="#18181B" strokeWidth="2.5" />
+      </g>
+    );
+  }
+
+  if (text.includes("newton") || text.includes("rocket") || text.includes("force") || text.includes("gravity")) {
+    return (
+      <g opacity="0.9">
+        {/* Cartoon Rocket */}
+        <g transform="translate(570, 52) rotate(18)">
+          <path
+            d="M 20 0 C 34 18, 34 44, 30 60 L 10 60 C 6 44, 6 18, 20 0 Z"
+            fill="#FB7185"
+            stroke="#18181B"
+            strokeWidth="3"
+          />
+          <circle cx="20" cy="28" r="6" fill="#60A5FA" stroke="#18181B" strokeWidth="2.5" />
+          <polygon points="10,56 2,68 12,62" fill="#FACC15" stroke="#18181B" strokeWidth="2.5" />
+          <polygon points="30,56 38,68 28,62" fill="#FACC15" stroke="#18181B" strokeWidth="2.5" />
+        </g>
+        {/* Planet */}
+        <circle cx="88" cy="78" r="22" fill="#60A5FA" stroke="#18181B" strokeWidth="3" />
+        <ellipse cx="88" cy="78" rx="34" ry="8" fill="none" stroke="#FACC15" strokeWidth="3" transform="rotate(-15 88 78)" />
+      </g>
+    );
+  }
+
+  if (text.includes("binary") || text.includes("search") || text.includes("sort") || text.includes("code")) {
+    return (
+      <g opacity="0.9">
+        {/* Sorted Array Cartoon Blocks */}
+        {[2, 5, 8, 13, 21].map((n, i) => (
+          <g key={n} transform={`translate(${45 + i * 34}, 54)`}>
+            <rect
+              width="28"
+              height="28"
+              rx="6"
+              fill={i === 2 ? "#FACC15" : "#FFFDF7"}
+              stroke="#18181B"
+              strokeWidth="2.5"
+            />
+            <text x="14" y="19" textAnchor="middle" fontSize="12" fontWeight="bold" fill="#18181B">
+              {n}
+            </text>
+          </g>
+        ))}
+      </g>
+    );
+  }
+
+  // Default Space Lab Stars & Planet
+  return (
+    <g opacity="0.85">
+      <circle cx="80" cy="72" r="20" fill="#2563EB" stroke="#18181B" strokeWidth="3" />
+      <ellipse cx="80" cy="72" rx="32" ry="7" fill="none" stroke="#FACC15" strokeWidth="3" transform="rotate(-18 80 72)" />
+      <polygon points="600,45 604,55 615,55 606,62 609,72 600,66 591,72 594,62 585,55 596,55" fill="#FACC15" stroke="#18181B" strokeWidth="2" />
+    </g>
+  );
 }
 
 export function CartoonStage({
@@ -19,6 +99,7 @@ export function CartoonStage({
   sceneId,
   isSpeaking,
   mouthLevel,
+  topic,
 }: CartoonStageProps) {
   const novaActive = speaker === "nova";
   const pipActive = speaker === "pip";
@@ -28,7 +109,7 @@ export function CartoonStage({
 
   return (
     <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#111827] p-4 sm:p-6">
-      {/* Subtle comic halftone dots in corners */}
+      {/* Subtle comic halftone dots + Copyright-free Cartoon STEM Backdrop */}
       <div
         className="pointer-events-none absolute inset-0 opacity-15"
         style={{
@@ -36,6 +117,13 @@ export function CartoonStage({
           backgroundSize: "24px 24px",
         }}
       />
+      <svg
+        viewBox="0 0 700 394"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        aria-hidden="true"
+      >
+        <TopicBackdropProps topic={topic} visualCue={visualCue} />
+      </svg>
 
       {/* Top Comic Chalkboard Visual Cue Banner */}
       <div className="relative z-10 flex items-center justify-between gap-3">

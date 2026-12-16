@@ -242,6 +242,7 @@ export function EpisodePlayer({
               sceneId={currentScene.scene_id}
               isSpeaking={isPlaying && !quizOpen}
               mouthLevel={mouthLevel}
+              topic={episode?.topic}
             />
           )}
 
